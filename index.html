@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#1a1a2e" />
+  <title>Cut Contract Tracker</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background:#0a0e27; color:#fff;
+      min-height:100vh; padding:20px;
+      display:flex; flex-direction:column; align-items:center;
+      overflow-x:hidden; position:relative;
+    }
+    body::before {
+      content:'';
+      position:fixed; top:0; left:0; right:0; bottom:0;
+      background:
+        radial-gradient(circle at 20% 50%, rgba(255,107,107,.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(16,172,132,.1) 0%, transparent 50%),
+        radial-gradient(circle at 40% 20%, rgba(254,202,87,.08) 0%, transparent 50%);
+      pointer-events:none; z-index:0;
+    }
+
+    .container { max-width:500px; width:100%; position:relative; z-index:1; }
+
+    .header { text-align:center; margin-bottom:35px; animation:fadeIn .6s ease-out; }
+    .header h1 {
+      font-size:3em; font-weight:900;
+      background: linear-gradient(135deg, #ff6b6b 0%, #feca57 50%, #ff6b6b 100%);
+      background-size:200% auto;
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      margin-bottom:12px; letter-spacing:-1px; animation:gradientShift 3s ease infinite;
+    }
+    .contract-dates { font-size:.95em; color:#8b92b0; margin-bottom:8px; font-weight:500; }
+    .days-remaining { font-size:1.15em; color:#feca57; font-weight:700; text-shadow:0 0 20px rgba(254,202,87,.4); }
+
+    .timeline-progress {
+      margin-top:20px; text-align:center;
+      background: rgba(255,255,255,.03);
+      backdrop-filter: blur(10px);
+      border-radius:20px; padding:25px 20px;
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: 0 8px 32px rgba(0,0,0,.3);
+    }
+    .timeline-percent {
+      font-size:3.5em; font-weight:900;
+      background: linear-gradient(135deg, #10ac84, #1dd1a1, #10ac84);
+      background-size:200% auto;
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      line-height:1; letter-spacing:-2px;
+      animation:gradientShift 3s ease infinite;
+      text-shadow:0 0 40px rgba(16,172,132,.3);
+    }
+    .timeline-label { font-size:.8em; color:#8b92b0; text-transform:uppercase; letter-spacing:2px; margin-top:8px; font-weight:600; }
+    .timeline-bar {
+      background: rgba(16,172,132,.15);
+      border-radius:12px; height:10px; margin-top:15px; overflow:hidden;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,.3);
+    }
+    .timeline-fill {
+      height:100%;
+      background: linear-gradient(90deg, #10ac84, #1dd1a1, #10ac84);
+      background-size:200% 100%;
+      border-radius:12px;
+      transition: width .15s linear;
+      box-shadow:0 0 20px rgba(16,172,132,.5);
+      animation: gradientFlow 2s linear infinite;
+      width:0%;
+    }
+
+    .card {
+      background: rgba(255,255,255,.04);
+      backdrop-filter: blur(20px);
+      border-radius:24px;
+      padding:28px;
+      margin-bottom:18px;
+      border:1px solid rgba(255,255,255,.1);
+      box-shadow: 0 8px 32px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1);
+      animation: slideUp .6s ease-out both;
+      position:relative; overflow:hidden;
+    }
+    .card::before {
+      content:'';
+      position:absolute; top:0; left:-100%;
+      width:100%; height:100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.05), transparent);
+      transition:left .5s;
+    }
+    .card:hover::before { left:100%; }
+
+    .card:nth-child(2){animation-delay:.1s;}
+    .card:nth-child(3){animation-delay:.2s;}
+    .card:nth-child(4){animation-delay:.3s;}
+
+    .card-title{
+      font-size:.85em;
+      text-transform:uppercase;
+      letter-spacing:2.5px;
+      color:#8b92b0;
+      margin-bottom:12px;
+      font-weight:700;
+      display:flex; align-items:center; justify-content:space-between;
+    }
+    .card-value{
+      font-size:3.5em;
+      font-weight:900;
+      line-height:1;
+      margin-bottom:8px;
+      letter-spacing:-2px;
+      text-shadow:0 4px 20px rgba(255,255,255,.2);
+    }
+    .card-subtitle{ font-size:.95em; color:#9ca5c0; font-weight:500; }
+
+    .progress-bar-container{
+      background: rgba(0,0,0,.4);
+      border-radius:12px;
+      height:14px;
+      margin-top:18px;
+      overflow:hidden;
+      box-shadow: inset 0 2px 8px rgba(0,0,0,.5);
+    }
+    .progress-bar{
+      height:100%;
+      background: linear-gradient(90deg, #ff6b6b, #feca57, #ff6b6b);
+      background-size:200% 100%;
+      border-radius:12px;
+      transition: width .2s linear;
+      position:relative;
+      box-shadow:0 0 20px rgba(255,107,107,.6);
+      animation: gradientFlow 2s linear infinite;
+      width:0%;
+    }
+    .progress-bar::after{
+      content:'';
+      position:absolute; inset:0;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.4), transparent);
+      animation: shimmer 2s infinite;
+    }
+
+    .stats-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; }
+    .stat-box{
+      background: rgba(0,0,0,.3);
+      padding:18px;
+      border-radius:16px;
+      text-align:center;
+      border:1px solid rgba(255,255,255,.05);
+      box-shadow: inset 0 2px 8px rgba(0,0,0,.3);
+    }
+    .stat-label{ font-size:.7em; color:#8b92b0; text-transform:uppercase; letter-spacing:1.5px; margin-bottom:10px; font-weight:700; }
+    .stat-value{ font-size:2em; font-weight:900; color:#feca57; text-shadow:0 0 20px rgba(254,202,87,.4); letter-spacing:-1px; }
+
+    .burn-indicator{
+      background: linear-gradient(135deg, rgba(255,107,107,.2) 0%, rgba(238,90,36,.2) 100%);
+      border: 1px solid rgba(255,107,107,.3);
+      position:relative;
+    }
+    .burn-indicator::before{
+      content:'';
+      position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, transparent, #ff6b6b, transparent);
+      animation: scanLine 2s linear infinite;
+    }
+    .burn-indicator .card-value{ color:#ff6b6b; text-shadow:0 0 30px rgba(255,107,107,.5); }
+
+    .deficit-indicator{
+      background: linear-gradient(135deg, rgba(10,189,227,.2) 0%, rgba(72,219,251,.2) 100%);
+      border: 1px solid rgba(10,189,227,.3);
+      position:relative;
+    }
+    .deficit-indicator::before{
+      content:'';
+      position:absolute; top:0; left:0; right:0; height:2px;
+      background: linear-gradient(90deg, transparent, #48dbfb, transparent);
+      animation: scanLine 2.5s linear infinite;
+    }
+    .deficit-indicator .card-value{ text-shadow:0 0 30px rgba(72,219,251,.5); }
+
+    .live-badge{
+      display:inline-flex; align-items:center;
+      background: rgba(255,107,107,.2);
+      color:#ff6b6b;
+      padding:4px 10px;
+      border-radius:8px;
+      font-size:.65em;
+      font-weight:700;
+      text-transform:uppercase;
+      letter-spacing:1.5px;
+      border:1px solid rgba(255,107,107,.3);
+      box-shadow:0 0 20px rgba(255,107,107,.3);
+    }
+    .live-badge::before{
+      content:'';
+      width:6px; height:6px;
+      background:#ff6b6b;
+      border-radius:50%;
+      margin-right:6px;
+      animation:pulse 2s infinite;
+      box-shadow:0 0 10px #ff6b6b;
+    }
+
+    .fun-fact{
+      background: rgba(254,202,87,.1);
+      backdrop-filter: blur(20px);
+      border-radius:20px;
+      padding:20px;
+      margin-top:20px;
+      margin-bottom:20px;
+      border: 1px solid rgba(254,202,87,.2);
+      box-shadow: 0 8px 32px rgba(254,202,87,.1);
+      animation: fadeIn 1s ease-out .5s both;
+    }
+    .fun-fact-emoji{ font-size:2em; margin-bottom:10px; display:block; animation:bounce 2s ease-in-out infinite; }
+    .fun-fact-text{ font-size:1em; color:#feca57; font-weight:600; line-height:1.5; }
+
+    .footer{ text-align:center; margin-top:35px; color:#5a6278; font-size:.9em; font-weight:600; text-shadow:0 2px 4px rgba(0,0,0,.3); }
+
+    @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+    @keyframes fadeIn{from{opacity:0;transform:translateY(-30px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes slideUp{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+    @keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+    @keyframes gradientShift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+    @keyframes gradientFlow{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+    @keyframes scanLine{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+
+    @media (max-width:480px){
+      body{padding:15px}
+      .header h1{font-size:2.2em}
+      .timeline-percent{font-size:2.5em}
+      .timeline-progress{padding:20px 15px}
+      .card{padding:22px}
+      .card-value{font-size:2.8em}
+      .stat-value{font-size:1.6em}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>CUT CONTRACT</h1>
+      <div class="contract-dates">Feb 8, 2026 - May 1, 2026</div>
+      <div class="days-remaining" id="daysRemaining">Loading...</div>
+
+      <div class="timeline-progress">
+        <div class="timeline-percent" id="timelinePercent">--</div>
+        <div class="timeline-label">Contract Complete</div>
+        <div class="timeline-bar">
+          <div class="timeline-fill" id="timelineFill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Current Target Weight</div>
+      <div class="card-value" id="targetWeight">--</div>
+      <div class="card-subtitle">lbs (updates live)</div>
+
+      <div class="progress-bar-container">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">Start</div>
+          <div class="stat-value" id="startWeightBox">216</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Goal</div>
+          <div class="stat-value" id="goalWeightBox">186</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTIONAL: this resets daily. Delete this card if you want zero midnight resets anywhere -->
+    <div class="card burn-indicator">
+      <div class="card-title">Today's Calorie Burn <span class="live-badge">Live</span></div>
+      <div class="card-value" id="calorieBurnToday">--</div>
+      <div class="card-subtitle" id="todaySubtitle">calories burned today (TDEE: 2800/day)</div>
+    </div>
+
+    <!-- This one never resets -->
+    <div class="card burn-indicator">
+      <div class="card-title">Total Calories Burned <span class="live-badge">Live</span></div>
+      <div class="card-value" id="calorieBurnTotal">--</div>
+      <div class="card-subtitle">calories burned since Feb 8 (no resets)</div>
+    </div>
+
+    <div class="card deficit-indicator">
+      <div class="card-title">Total Net Deficit</div>
+      <div class="card-value" id="netDeficit">--</div>
+      <div class="card-subtitle" id="deficitSubtitle">calories since Feb 8 (rolling total)</div>
+    </div>
+
+    <div class="fun-fact">
+      <span class="fun-fact-emoji" id="funFactEmoji">🔥</span>
+      <div class="fun-fact-text" id="funFactText">Calculating your progress...</div>
+    </div>
+
+    <div class="footer">Stay strong. Stay consistent. 💪</div>
+  </div>
+
+  <script>
+    // ===== Contract configuration =====
+    const START_DATE = new Date('2026-02-08T00:00:00');
+    const END_DATE   = new Date('2026-05-01T00:00:00');
+
+    const START_WEIGHT = 216;
+    const GOAL_WEIGHT  = 186;
+    const TOTAL_LOSS   = START_WEIGHT - GOAL_WEIGHT;
+
+    // Fixed-maths plan (no calorie counting)
+    const TDEE_PER_DAY     = 2800;
+    const PLANNED_INTAKE   = 1600;
+    const DAILY_DEFICIT    = TDEE_PER_DAY - PLANNED_INTAKE;
+
+    // Derived rates
+    const totalSeconds = Math.max(1, (END_DATE - START_DATE) / 1000);
+    const weightLossPerSecond = TOTAL_LOSS / totalSeconds;
+    const caloriesPerSecond = TDEE_PER_DAY / 86400; // per second
+
+    // Fun fact comparisons (calories per item)
+    const funFacts = [
+      { threshold: 0,      item: 'celery stick',          calories: 6,    emoji: '🥬' },
+      { threshold: 500,    item: 'apple',                 calories: 95,   emoji: '🍎' },
+      { threshold: 1000,   item: 'banana',                calories: 105,  emoji: '🍌' },
+      { threshold: 2000,   item: 'protein bar',           calories: 200,  emoji: '🍫' },
+      { threshold: 5000,   item: 'bagel',                 calories: 280,  emoji: '🥯' },
+      { threshold: 10000,  item: 'slice of pizza',        calories: 285,  emoji: '🍕' },
+      { threshold: 20000,  item: 'Big Mac',               calories: 550,  emoji: '🍔' },
+      { threshold: 40000,  item: 'burrito',               calories: 1000, emoji: '🌯' },
+      { threshold: 80000,  item: 'large pizza',           calories: 2400, emoji: '🍕' },
+      { threshold: 150000, item: 'Thanksgiving dinner',   calories: 3000, emoji: '🦃' },
+      { threshold: 250000, item: 'day of food',           calories: 2000, emoji: '🍽️' },
+      { threshold: 500000, item: 'month of food',         calories: 60000,emoji: '📅' },
+    ];
+
+    function clamp(n, min, max) { return Math.min(max, Math.max(min, n)); }
+    function fmtInt(n) { return Math.floor(n).toLocaleString(); }
+
+    function getFunFact(totalCalories) {
+      let selected = funFacts[0];
+      for (let i = funFacts.length - 1; i >= 0; i--) {
+        if (totalCalories >= funFacts[i].threshold) { selected = funFacts[i]; break; }
+      }
+      const count = Math.floor(totalCalories / selected.calories);
+      const plural = count === 1 ? '' : 's';
+      return {
+        emoji: selected.emoji,
+        text: `You've burned the equivalent of ${count.toLocaleString()} ${selected.item}${plural}!`
+      };
+    }
+
+    // Cache DOM
+    const elDaysRemaining   = document.getElementById('daysRemaining');
+    const elTimelinePercent = document.getElementById('timelinePercent');
+    const elTimelineFill    = document.getElementById('timelineFill');
+
+    const elTargetWeight    = document.getElementById('targetWeight');
+    const elProgressBar     = document.getElementById('progressBar');
+
+    const elBurnToday       = document.getElementById('calorieBurnToday');
+    const elBurnTotal       = document.getElementById('calorieBurnTotal');
+
+    const elNetDeficit      = document.getElementById('netDeficit');
+    const elDeficitSubtitle = document.getElementById('deficitSubtitle');
+
+    const elFunEmoji        = document.getElementById('funFactEmoji');
+    const elFunText         = document.getElementById('funFactText');
+
+    // Set static boxes (in case you change constants)
+    document.getElementById('startWeightBox').textContent = START_WEIGHT;
+    document.getElementById('goalWeightBox').textContent  = GOAL_WEIGHT;
+    document.getElementById('todaySubtitle').textContent  = `calories burned today (TDEE: ${TDEE_PER_DAY}/day)`;
+    elDeficitSubtitle.textContent = `calories since Feb 8 (TDEE ${TDEE_PER_DAY} - intake ${PLANNED_INTAKE})`;
+
+    let lastDayStamp = '';
+
+    function tick() {
+      const now = new Date();
+
+      // Contract days remaining
+      const timeRemaining = END_DATE - now;
+      const daysRemaining = Math.max(0, Math.ceil(timeRemaining / 86400000));
+      elDaysRemaining.textContent = `${daysRemaining} day${daysRemaining !== 1 ? 's' : ''} remaining`;
+
+      // Timeline %
+      const totalDurationMs = END_DATE - START_DATE;
+      const elapsedMs = now - START_DATE;
+      const percentComplete = clamp((elapsedMs / totalDurationMs) * 100, 0, 100);
+      elTimelinePercent.textContent = `${percentComplete.toFixed(4)}%`;
+      elTimelineFill.style.width = `${percentComplete}%`;
+
+      // Target weight (linear every second)
+      const secondsElapsed = clamp((now - START_DATE) / 1000, 0, totalSeconds);
+      const weightLost = clamp(secondsElapsed * weightLossPerSecond, 0, TOTAL_LOSS);
+      const currentTargetWeight = START_WEIGHT - weightLost;
+      elTargetWeight.textContent = currentTargetWeight.toFixed(2);
+
+      // Weight progress bar
+      const weightProgress = clamp((weightLost / TOTAL_LOSS) * 100, 0, 100);
+      elProgressBar.style.width = `${weightProgress}%`;
+
+      // Today's burn (resets daily) — optional
+      const midnight = new Date(now);
+      midnight.setHours(0, 0, 0, 0);
+      const secondsSinceMidnight = (now - midnight) / 1000;
+      const burnToday = clamp(secondsSinceMidnight * caloriesPerSecond, 0, TDEE_PER_DAY);
+      elBurnToday.textContent = fmtInt(burnToday);
+
+      // Total burn since start (never resets)
+      const burnTotal = clamp(secondsElapsed * caloriesPerSecond, 0, (TDEE_PER_DAY * (totalSeconds / 86400)));
+      elBurnTotal.textContent = fmtInt(burnTotal);
+
+      // Total net deficit since start (fixed planned intake)
+      // Uses exact elapsed time (not rounded days) so it moves smoothly.
+      const deficitPerSecond = DAILY_DEFICIT / 86400;
+      const netDeficit = clamp(secondsElapsed * deficitPerSecond, 0, (DAILY_DEFICIT * (totalSeconds / 86400)));
+      elNetDeficit.textContent = fmtInt(netDeficit);
+
+      // Fun fact (update only once per new calendar day to keep it stable-ish)
+      const dayStamp = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}`;
+      if (dayStamp !== lastDayStamp) {
+        lastDayStamp = dayStamp;
+        const fact = getFunFact(burnTotal);
+        elFunEmoji.textContent = fact.emoji;
+        elFunText.textContent = fact.text;
+      }
+
+      requestAnimationFrame(tick);
+    }
+
+    // Start ticking
+    tick();
+  </script>
+</body>
+</html>
